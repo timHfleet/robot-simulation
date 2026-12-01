@@ -287,10 +287,13 @@ const kitchenFrame = () => {
   return { st, fwd: dirWorld(st, 1, 0, 0), right: dirWorld(st, 0, 0, 1), W: (a: number, y: number, b: number) => toWorld(st, a, y, b) }
 }
 
-/** An idle arm folded up close to the chest: above the shoulders and barely forward, clear of any counter edge. */
-const fold = (side: Side): Target => ({
+/**
+ * An idle arm resting with its hand beside the hip, fingers down. High enough that the
+ * fingertips stay above the base at the lowest torso height (0.55 m), just outside it.
+ */
+const restByHip = (side: Side): Target => ({
   frame: 'torso',
-  pos: new THREE.Vector3(0.18, 0.04, side === 'L' ? -0.2 : 0.2),
+  pos: new THREE.Vector3(0.1, -0.19, side === 'L' ? -0.35 : 0.35),
   approach: new THREE.Vector3(0.3, -0.95, 0).normalize(),
   keepWaist: true,
 })
@@ -461,8 +464,19 @@ function planDishes(ctx: PlanCtx): Act[] {
   const W = (a: number, y: number, b: number) => toWorld(st, a, y, b)
   // Everything happens from beside the dishwasher; the hand directions are worked out from there.
   standAt = { a: K.dishPose.a, b: K.dishPose.b }
-  // The left arm isn't needed: it waits folded up against the chest, clear of the counter whatever the torso height.
-  const acts: Act[] = [{ k: 'say', text: 'Loading the dishwasher' }, tuckBoth(), { k: 'lift', h: 0.95 }, dishGoto(), { k: 'move', arms: { L: fold('L') } }, ...doorOpenActs()]
+  // Drive over with the arms hanging at the sides, like the other tasks. There the left arm,
+  // which isn't needed, rests with its hand by the hip: a straight-hanging arm would reach the
+  // floor when the torso goes down to the lower rack. The right arm comes up past the hip to
+  // the ready pose, so it never sweeps up through the counter edge.
+  const acts: Act[] = [
+    { k: 'say', text: 'Loading the dishwasher' },
+    { k: 'move', arms: { L: REST_Q, R: REST_Q } },
+    { k: 'lift', h: 0.95 },
+    dishGoto(),
+    { k: 'move', arms: { L: restByHip('L'), R: drawBack('R') } },
+    { k: 'move', arms: { R: tuck('R') } },
+    ...doorOpenActs(),
+  ]
   const out = K.racks.lower.travel
   if (plates.length) {
     acts.push(...rackMoveActs('lower', 0, out))
@@ -534,7 +548,13 @@ function planDishes(ctx: PlanCtx): Act[] {
     })
     acts.push(...rackMoveActs('upper', out, 0))
   }
-  acts.push(...doorCloseActs(true), { k: 'say', text: 'Dishwasher loaded and running' })
+  acts.push(
+    ...doorCloseActs(true),
+    { k: 'say', text: 'Dishwasher loaded and running' },
+    // Door shut: both arms lower past the hip and hang at the sides.
+    { k: 'move', arms: { L: drawBack('L'), R: drawBack('R') } },
+    { k: 'move', arms: { L: REST_Q, R: REST_Q } },
+  )
   standAt = null
   return acts
 }
